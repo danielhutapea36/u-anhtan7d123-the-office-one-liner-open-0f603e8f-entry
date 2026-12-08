@@ -48,7 +48,7 @@ def gate_problems(text):
 
 def output_path():
     """Where entry.txt goes: MAKEFUN_OUTPUT_DIR, else /output."""
-    base = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    base = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
     return os.path.join(base, OUTPUT_NAME)
 
 
@@ -67,7 +67,36 @@ def emit(text):
     return path, len(encoded)
 
 
+def run_self_tests():
+    """Edge cases for the gate, each paired with whether it must pass."""
+    cases = [
+        ("empty", "", False),
+        ("whitespace-only", "   ", False),
+        ("over-limit", "x" * (GATE_MAX_CHARS + 1), False),
+        ("boundary-max", "y" * GATE_MAX_CHARS, True),
+        ("boundary-min", "a", True),
+        ("control-char", "hello\x01world", False),
+        ("two-lines", "line one\nline two", False),
+        ("no-letters", "12345!!!", False),
+        ("leading-space", " hello", False),
+        ("trailing-space", "hello ", False),
+        ("chosen-joke", build_joke(), True),
+    ]
+    failures = 0
+    for name, text, expect_ok in cases:
+        ok = not gate_problems(text)
+        if ok != expect_ok:
+            failures += 1
+            print("self-test FAIL: %s (expected ok=%s, got ok=%s)"
+                  % (name, expect_ok, ok))
+    print("self-test: %d/%d edge cases as expected"
+          % (len(cases) - failures, len(cases)))
+    return 1 if failures else 0
+
+
 def main(argv=None):
+    if argv and "--self-test" in argv:
+        return run_self_tests()
     joke = build_joke()
     problems = gate_problems(joke)
     if problems:
@@ -80,4 +109,4 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
